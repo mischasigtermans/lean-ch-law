@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name == 'schedule' || inputs.full_corpus == true }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' && inputs.full_corpus != true }}
 
 jobs:
   explorer-css:
@@ -94,8 +94,18 @@ jobs:
           # regenerated files with each other, not with the committed copies.
           python3 tools/export_results.py
           python3 tools/build_explorer.py
-          python3 tools/article_sample.py summarize
           echo "LEAN_CH_LAW_REQUIRE_CORPUS=1" >> "$GITHUB_ENV"
+
+      # Re-summarize the article sample only when its pinned snapshot matches the current export,
+      # so a catalog refresh does not block quote, Lean, mutation, and drift checks.
+      - name: Re-summarize article sample (when snapshot matches)
+        if: env.FULL_CORPUS == 'true'
+        run: |
+          if python3 -c 'import json, pathlib, sys; s = json.loads(pathlib.Path("tools/article_sample.json").read_text()).get("snapshot"); r = json.loads(pathlib.Path("results/summary.json").read_text()).get("ref_date"); sys.exit(0 if s and s == r else 1)'; then
+            python3 tools/article_sample.py summarize
+          else
+            echo "::notice::Skipping article_sample.py summarize: sample snapshot differs from results/summary.json ref_date."
+          fi
 
       # Every quotation published as Fedlex text (verified cases, review evidence) must still be verbatim in the
       # fetched XML; a quote that Fedlex has since changed fails here and sends its finding back for review.

@@ -240,6 +240,11 @@ def test_audit_step1_lexer_blocks_skip_kernel_tc_and_greek_binders():
     bypass = "set_option debug.skipKernelTC true in\nrun_elab do Lean.addDecl d\n"
     hits = set(banned.findall(strip(bypass)))
     assert {"skipKernelTC", "run_elab", "addDecl"} <= hits
+    # Multiple imports on one line and Lean 4 import modifiers must all be captured.
+    import_re = ns["IMPORT_RE"]
+    assert import_re.findall(strip("import ChLaw.Kernel.Basic import Lean\npublic meta import all Std.Data\n")) == [
+        "ChLaw.Kernel.Basic", "Lean", "Std.Data"
+    ]
 
 
 def test_check_drift_preserves_key_names_and_includes_root_chlaw():

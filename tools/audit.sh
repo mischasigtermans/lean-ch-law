@@ -326,6 +326,8 @@ def strip_lean_comments_and_strings(src: str) -> str:
     scan_code(0, stop_at_rbrace=False)
     return "".join(out)
 
+IMPORT_RE = re.compile(r"(?<![A-Za-z0-9_.«])import\s+(?:all\s+)?([^\s;]+)")
+
 lean_files = [Path("ChLaw.lean")] + sorted(Path("ChLaw").rglob("*.lean"))
 bad = []
 bad_imports = []
@@ -336,7 +338,7 @@ for p in lean_files:
     stripped = strip_lean_comments_and_strings(p.read_text(encoding="utf-8"))
     for m in BANNED_RE.finditer(stripped):
         bad.append((str(p), m.group(1)))
-    for m in re.finditer(r"^\s*import\s+(\S+)", stripped, re.M):
+    for m in IMPORT_RE.finditer(stripped):
         mod = m.group(1)
         if not (mod == "ChLaw" or mod.startswith("ChLaw.")):
             bad_imports.append((str(p), mod))
@@ -386,7 +388,7 @@ disk_mods = {
     for p in Path("ChLaw").rglob("*.lean")
 }
 root_txt = strip_comments(Path("ChLaw.lean").read_text(encoding="utf-8"))
-all_imports = re.findall(r"^\s*import\s+(\S+)", root_txt, re.M)
+all_imports = re.findall(r"(?<![A-Za-z0-9_.«])import\s+(?:all\s+)?([^\s;]+)", root_txt)
 imported_mods = {m for m in all_imports if m.startswith("ChLaw.")}
 foreign_imports = sorted({m for m in all_imports if not m.startswith("ChLaw.")})
 
