@@ -347,7 +347,7 @@ def criminal_penal_sentences(text: str, heading: str = "") -> list[str]:
             lead = ""
             for p in reversed(sents[:i]):
                 ps = p.rstrip()
-                if ps.endswith(":"):
+                if ps.endswith(":") or (ps.endswith(";") and re.search(r":\s", ps)):
                     lead = p
                     break
                 if ps.endswith("."):
@@ -479,6 +479,9 @@ def stale_reviews(cands: list[dict], reviews: list[dict]) -> list[tuple[str, str
     return [review_key(r) for r in reviews if review_key(r) not in keys]
 
 
+CONFIRMED_SIGNIFICANCE = {"substantive", "minor", "editorial"}
+
+
 def merge_reviews(cands: list[dict], reviews: list[dict]) -> list[dict]:
     """Attach review verdicts. Verdicts: confirmed (no basis found), contested (a deliberate choice
     whose legality is debated), open (reviewed, but the deciding source was not read), not_an_error
@@ -486,8 +489,14 @@ def merge_reviews(cands: list[dict], reviews: list[dict]) -> list[dict]:
     for r in reviews:
         if r.get("verdict") not in VERDICTS:
             raise SystemExit(f"bad verdict {r.get('verdict')!r} for {r.get('site')}")
-        if r["verdict"] == "confirmed" and r.get("significance") == "substantive" and not r.get("rechecked"):
-            raise SystemExit(f"substantive finding {r['site']} must be rechecked")
+        if r["verdict"] == "confirmed":
+            if r.get("significance") not in CONFIRMED_SIGNIFICANCE:
+                raise SystemExit(
+                    f"confirmed finding {r.get('site')} must set significance in "
+                    f"{sorted(CONFIRMED_SIGNIFICANCE)}, got {r.get('significance')!r}"
+                )
+            if r["significance"] == "substantive" and not r.get("rechecked"):
+                raise SystemExit(f"substantive finding {r['site']} must be rechecked")
     by_key: dict[tuple[str, str, str], dict] = {}
     for r in reviews:
         if review_key(r) in by_key:

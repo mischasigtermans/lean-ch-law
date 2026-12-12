@@ -379,13 +379,20 @@ def test_pointer_targets_word_boundary_and_list_arts():
 def test_disciplinary_lead_in_stops_at_period():
     text = "Disziplinarmassnahmen sind: Verweis. Andere Strafe. Busse bis zu 3000 Franken."
     assert lb.criminal_penal_sentences(text) == ["Busse bis zu 3000 Franken."]
+    # Lowercase first item stays attached to the colon lead-in until the semicolon.
+    semi = "Als Disziplinarmassnahmen gelten: schriftlicher Verweis; Busse bis zu 3000 Franken."
+    assert lb.criminal_penal_sentences(semi) == []
 
 
-def test_merge_reviews_allows_omitted_significance():
+def test_merge_reviews_allows_omitted_significance_only_for_non_confirmed():
     cands = [{"kind": "penaltyNoBasis", "site": "SR 1 Art. 1"}]
-    out = lb.merge_reviews(cands, [{"kind": "penaltyNoBasis", "site": "SR 1 Art. 1",
-                                    "verdict": "not_an_error", "note": "ok"}])
+    out = lb.merge_reviews([dict(cands[0])], [{"kind": "penaltyNoBasis", "site": "SR 1 Art. 1",
+                                              "verdict": "not_an_error", "note": "ok"}])
     assert out[0]["review"] == "not_an_error" and out[0]["significance"] is None
+    for bad in ({}, {"significance": None}, {"significance": "none"}):
+        with pytest.raises(SystemExit, match="significance"):
+            lb.merge_reviews([dict(cands[0])], [{"kind": "penaltyNoBasis", "site": "SR 1 Art. 1",
+                                                 "verdict": "confirmed", "note": "x", **bad}])
 
 
 def test_committed_report_matches_reviews():

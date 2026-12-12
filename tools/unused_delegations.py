@@ -81,7 +81,14 @@ MARK_RE = re.compile(r"\[\[SR:([0-9.]+)\]\]")
 ART_RANGE_RE = re.compile(r"\b(\d+)\s*[–-]\s*(\d+)\b")
 SUBUNIT_TAIL_RE = re.compile(r"\b(?:Abs(?:atz|ätze|\.)|Sätzen?|Satz|Ziffern?|Ziff\.|Buchstaben?|Bst\.|lit\.)\s*$",
                              re.IGNORECASE)
-SENTENCE_NUM_RE = re.compile(r"\b(?:Sätzen?|Satz)\s+\d+(?:\s*(?:,|und|sowie|–|-)\s*\d+)*", re.IGNORECASE)
+_SENT_NUM_TAIL = (
+    r"(?![0-9A-Za-z])"
+    r"(?!\s*(?:Abs(?:atz|ätze|\.)|Buchstaben?|Bst\.|lit\.|Ziffern?|Ziff\.|Art(?:ikel[ns]?|\.)?)(?!\w))"
+)
+SENTENCE_NUM_RE = re.compile(
+    rf"\b(?:Sätzen?|Satz)\s+\d+(?:\s*(?:,|und|sowie|–|-)\s*\d+{_SENT_NUM_TAIL})*",
+    re.IGNORECASE,
+)
 LETTER_RANGE_RE = re.compile(r"\b(\d+)([a-z]?)\s*[–-]\s*(\d+)([a-z])\b")
 GENERIC_ACT_STEMS = {"bundesgesetz", "bundesbeschluss", "gesetz", "beschluss", "verordnung"}
 
@@ -114,12 +121,12 @@ class Index:
         seen = Counter(d.get("abbr") for d in docs.values() if d.get("abbr"))
         self.abbr = {d["abbr"]: s for s, d in docs.items() if d.get("abbr") and seen[d["abbr"]] == 1}
         self.by_date: dict[str, list[tuple[str, str, list[str]]]] = defaultdict(list)
-        for s in self.statutes:
+        for s in sorted(self.statutes):
             title = self.docs[s].get("title", "")
             m = TITLE_REF_RE.search(title)
             if m:
                 stem = m.group(1).lower()
-                words = _words(re.sub(r"\(.*?\)", "", title[m.end():]))[:3]
+                words = _words(re.sub(r"\(.*?\)", "", title[m.end():]))
                 if not words and stem in GENERIC_ACT_STEMS:
                     continue
                 self.by_date[_norm(m.group(2))].append((s, stem, words))
@@ -137,15 +144,30 @@ class Index:
             if s is not None:
                 out.append((m.start(), m.end(), s if s in self.statutes else ""))
         for m in TITLE_REF_RE.finditer(text):
-            tail = _words(MARK_RE.sub(" ", text[m.end():]))[:3]
+            tail = _words(MARK_RE.sub(" ", text[m.end():]))
+            matched: list[tuple[int, str]] = []
             for s, stem, words in self.by_date.get(_norm(m.group(2)), []):
-                if _stem_matches(m.group(1), stem) and tail[:len(words)] == words:
-                    out.append((m.start(), m.end(), s))
-        # Deduplicate overlapping spans (keep earliest start, longest span; prefer non-empty SR).
-        out.sort(key=lambda x: (x[0], -(x[1] - x[0]), x[2] == ""))
+                min_len = min(3, len(words))
+                if _stem_matches(m.group(1), stem) and tail[:min_len] == words[:min_len]:
+                    plen = 0
+                    for a, b in zip(tail, words):
+                        if a != b:
+                            break
+                        plen += 1
+                    matched.append((plen, s))
+            if matched:
+                best = max(plen for plen, _ in matched)
+                for plen, s in matched:
+                    if plen == best:
+                        out.append((m.start(), m.end(), s))
+        # Deduplicate overlapping spans (keep earliest start, longest span; prefer non-empty SR),
+        # while retaining distinct non-empty SRs that still tie on the exact same span.
+        out.sort(key=lambda x: (x[0], -(x[1] - x[0]), x[2] == "", x[2]))
         dedup: list[tuple[int, int, str]] = []
         for start, end, sr in out:
             if dedup and start < dedup[-1][1]:
+                if sr and (start, end) == (dedup[-1][0], dedup[-1][1]) and sr != dedup[-1][2]:
+                    dedup.append((start, end, sr))
                 continue
             dedup.append((start, end, sr))
         return dedup
@@ -160,14 +182,17 @@ class Index:
         text = doc.get("preamble_text_sr") or doc.get("preamble_text", "")
         links: dict[str, set[str] | None] = {}
         prev_end = 0
+        last_span: tuple[int, int] | None = None
+        last_chunk_start = 0
         last_sr = None
         for start, end, sr in self._raw_mentions(text):
-            chunk = text[prev_end:start]
+            chunk_start = last_chunk_start if (start, end) == last_span else prev_end
+            chunk = text[chunk_start:start]
             if not sr:
-                prev_end, last_sr = max(prev_end, end), None
+                prev_end, last_span, last_chunk_start, last_sr = max(prev_end, end), (start, end), chunk_start, None
                 continue
             if sr == last_sr and not re.search(r"\b(?:Artikel|Art\.)", chunk):
-                prev_end = max(prev_end, end)  # the same statute named twice ("… vom … (BGBB)")
+                prev_end, last_span, last_chunk_start = max(prev_end, end), (start, end), chunk_start  # the same statute named twice ("… vom … (BGBB)")
                 continue
             m_art = re.search(r"\b(?:Artikel|Art\.)", chunk)
             nums: set[str] = set()
@@ -200,7 +225,7 @@ class Index:
                 links[sr] = None
             else:
                 links[sr] = (links.get(sr) or set()) | nums
-            prev_end, last_sr = end, sr
+            prev_end, last_span, last_chunk_start, last_sr = end, (start, end), chunk_start, sr
         return links
 
 

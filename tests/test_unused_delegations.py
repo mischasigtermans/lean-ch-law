@@ -232,6 +232,30 @@ def test_sentence_range_endpoints_do_not_cite_articles():
     ]
 
 
+def test_sentence_number_stops_before_next_article_with_subdivision():
+    law = _statute("10", [_art("2", ORDER), _art("5", "Text."), _art("19", ORDER), _art("19a", ORDER)])
+    pre = ("Der Schweizerische Bundesrat, gestützt auf Artikel 5 Absatz 1 Satz 1 und 19 Absatz 2 "
+           "sowie Artikel 5 Absatz 2 Satz 1 und 19a des Veloweggesetzes (VWG), verordnet:")
+    idx = ud.Index({"10": law})
+    assert idx.ingress_links(_ord("10.1", pre)) == {"10": {"5", "19", "19a"}}
+
+
+def test_same_date_shared_prefix_titles_are_disambiguated():
+    hfkg = _statute("414.20", [_art("9", ORDER)],
+                    title="Bundesgesetz vom 30. September 2011 über die Förderung der Hochschulen "
+                          "und die Koordination im schweizerischen Hochschulbereich (HFKG)", abbr="HFKG")
+    kjfg = _statute("446.1", [_art("9", ORDER)],
+                    title="Bundesgesetz vom 30. September 2011 über die Förderung der ausserschulischen "
+                          "Arbeit mit Kindern und Jugendlichen (KJFG)", abbr="KJFG")
+    idx = ud.Index({"414.20": hfkg, "446.1": kjfg})
+    pre_h = ("Der Schweizerische Bundesrat, gestützt auf Artikel 9 des Bundesgesetzes vom 30. September 2011 "
+             "über die Förderung der Hochschulen und die Koordination, verordnet:")
+    pre_k = ("Der Schweizerische Bundesrat, gestützt auf Artikel 9 des Bundesgesetzes vom 30. September 2011 "
+             "über die Förderung der ausserschulischen Arbeit mit Kindern und Jugendlichen, verordnet:")
+    assert idx.ingress_links(_ord("414.201", pre_h)) == {"414.20": {"9"}}
+    assert idx.ingress_links(_ord("446.11", pre_k)) == {"446.1": {"9"}}
+
+
 def test_bare_to_lettered_article_range_and_die_ausfuehrung():
     law = _statute("10", [_art("31a", ORDER), _art("31", "Text.")])
     pre = "Der Schweizerische Bundesrat, gestützt auf die Artikel 31–31b des Veloweggesetzes (VWG), verordnet:"
