@@ -340,7 +340,7 @@ def check_numbering_gaps_and_dups(doc: dict, faults: list[dict]):
                         p_b = f"{par}/{before}" if par else before
                         p_s = f"{par}/{skipped}" if par else skipped
                         p_a = f"{par}/{after}" if par else after
-                        if not any(x.startswith(skipped) for x in leaves):
+                        if not any(x == skipped or (x.startswith(skipped) and not x[len(skipped)].isdigit()) for x in leaves):
                             faults.append({
                                 "kind": "designationGap",
                                 "family": "numbering",
@@ -1369,7 +1369,7 @@ _SEM_ANY_NEG_RE = {
 }
 _SEM_PENAL_MIN_RE = {
     "de": re.compile(r"\bFreiheitsstrafe\s+nicht\s+unter\s+(?:einem|zwei|drei|vier|fünf|zehn|\d+)\s+Jahr", re.IGNORECASE),
-    "fr": re.compile(r"\bpeine\s+privative\s+de\s+liberté\s+d['’](?:un|deux|trois|quatre|cinq|dix|\d+)\s+ans?\s+au\s+moins\b", re.IGNORECASE),
+    "fr": re.compile(r"\bpeine\s+privative\s+de\s+liberté\s+(?:d['’]|de\s+)(?:un|deux|trois|quatre|cinq|dix|\d+)\s+ans?\s+au\s+moins\b", re.IGNORECASE),
     "it": re.compile(r"\bpena\s+detentiva\s+non\s+inferiore\s+a\s+(?:un|due|tre|quattro|cinque|dieci|\d+)\s+ann[oi]\b", re.IGNORECASE),
 }
 _SEM_PENAL_MAX_RE = {
