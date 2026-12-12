@@ -780,6 +780,41 @@ def test_retry_failed_resumes_and_refuses_shrinking_runs(api):
     lp.cmd_submit(_args(runs=2, retry_failed=True, batch_size=10))
 
 
+def test_collected_partial_retry_rebuilds_from_raw(api):
+    lp.cmd_submit(_args(batch_size=10))
+    cids = api.batches.created[0]
+    api.batches.outputs = {
+        cids[0]: {"findings": [_finding(2)]},  # invalid
+        cids[1]: {"findings": [_finding(1)]},  # invalid
+        cids[2]: {"findings": []},
+    }
+    lp.cmd_collect(_args())
+    # Start a retry of [1, 2]; batch 1 succeeds in submission, batch 2 fails.
+    api.batches.fail_on = 1
+    with pytest.raises(RuntimeError):
+        lp.cmd_submit(_args(retry_failed=True, batch_size=1))
+    # Collect the accepted retry batch, where the retried run fails again (invalid finding).
+    sent_cid = api.batches.created[-1][0]
+    api.batches.outputs = {sent_cid: {"findings": [_finding(3)]}}
+    lp.cmd_collect(_args())
+    # Next --retry-failed must rebuild from raw.jsonl and include BOTH failed runs, not skip sent_cid.
+    lp.cmd_submit(_args(retry_failed=True, batch_size=10))
+    assert sorted(api.batches.created[-1]) == sorted([cids[0], cids[1]])
+
+
+def test_articles_reserves_unique_eids_before_alternates():
+    xml = (
+        '<akomaNtoso xmlns="http://docs.oasis-open.org/legaldocml/ns/akn/3.0"><act><body>'
+        '<article eId="art_31"><num>Art. 24a</num></article>'
+        '<article eId="art_24_a"><num>Art. 24</num><heading>a</heading></article>'
+        '<article eId="art_31"><num>Art. 31</num></article>'
+        '</body></act></akomaNtoso>'
+    )
+    root = lp.ET.fromstring(xml)
+    bases = [b for b, _, _ in lp._articles(root)]
+    assert bases == ["art_24_a_dup2", "art_24_a", "art_31"]
+
+
 def test_heading_also_detector_only_matches_article_level_fault(tmp_path):
     faults = tmp_path / "faults.json"
     faults.write_text(json.dumps([

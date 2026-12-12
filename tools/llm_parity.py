@@ -242,12 +242,13 @@ def _articles(root: ET.Element):
     """
     arts = [art for art in root.iter(NS + "article") if art.get("eId")]
     counts = Counter(art.get("eId") for art in arts)
+    reserved = {eid for eid, cnt in counts.items() if cnt == 1}
     seen_bases: set[str] = set()
     for art in arts:
         eid = art.get("eId")
         label = article_label(art)
         base = eid
-        if counts[eid] > 1 or base in seen_bases:
+        if counts[eid] > 1:
             head_eid, _, last = eid.rpartition("/")
             eff_label = label
             if last.startswith("art_"):
@@ -258,11 +259,11 @@ def _articles(root: ET.Element):
                 if alt:
                     base = f"{head_eid}/{alt}" if head_eid else alt
                     label = eff_label
-        if base in seen_bases:
-            n = 2
-            while f"{base}_dup{n}" in seen_bases:
-                n += 1
-            base = f"{base}_dup{n}"
+            if base in seen_bases or base in reserved:
+                n = 2
+                while f"{base}_dup{n}" in seen_bases or f"{base}_dup{n}" in reserved:
+                    n += 1
+                base = f"{base}_dup{n}"
         seen_bases.add(base)
         yield base, label, art
 
@@ -604,7 +605,7 @@ def cmd_submit(args) -> None:
             # A full submission plans every chunk: one prepared since (a new act) is a change too.
             changed += sorted(set(by_id) - {w["chunk"] for w in meta["index"].values()})
         same_retry = bool(args.retry_failed) == bool(meta.get("retry"))
-        if same and not changed and same_retry:
+        if same and not changed and same_retry and not (args.retry_failed and meta.get("collected")):
             resumable = True
         elif not meta.get("collected"):
             why = (f"has {[meta.get(k) for k in params]}; resume it with the same --model, --effort and --runs"
