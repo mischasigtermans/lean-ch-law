@@ -242,6 +242,16 @@ python3 -m pytest tests -q
 
 CI (`.github/workflows/ci.yml`) runs the Lean build, audit, mutation harness, and tests on every push and pull request against the committed exports, and the full Fedlex fetch + pipeline weekly or on demand (`workflow_dispatch` with `full_corpus`).
 
+## VLRS
+
+[`vlrs/`](vlrs/README.md) gives the 304 `refToInactive` and `danglingRef` findings as rows of
+[VLRS](https://github.com/checkablelaw/vlrs), a draft standard for dated, checkable references in law.
+Each row adds the day the citing provision took its present words and the day the cited provision
+ended, read from Fedlex's German versions, with the sha256 of the version read. That dates 218 of them:
+172 broke after the citing text was written, 46 before or on that day. The rows are checkable by
+schema with [Checkable CLI](https://github.com/checkablelaw/checkable-cli): `check law vlrs`. They
+claim no conformance level and can reach Level 1 only once VLRS has an annex for Fedlex.
+
 ## Source Data & Disclaimer
 
 All federal statutory text and metadata come directly from the official Swiss federal publication platform **Fedlex** (`https://fedlex.data.admin.ch/sparqlendpoint` and `https://fedlex.data.admin.ch/filestore/`). Only official publications of the Swiss Federal Chancellery are legally authoritative. Cantonal text and metadata (experimental) come from the cantons' LexWork law collections (hosts listed in [`tools/fetch_cantonal.py`](tools/fetch_cantonal.py)) and, for the nine other cantons, from their own law collections and LexFind (sources in [`tools/fetch_cantonal_other.py`](tools/fetch_cantonal_other.py)); only each canton's official publication is legally authoritative.
