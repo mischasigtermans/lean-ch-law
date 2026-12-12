@@ -168,6 +168,11 @@ def test_main_ignores_empty_consolidation_date_and_preserves_mode(tmp_path, monk
     assert report["scope"]["version_before"] == "1998-02-28"
     assert report["scope"]["acts_unchanged_since_cutoff"] == 1
     assert out.stat().st_mode & 0o777 == 0o644
+    fresh = tmp_path / "nested/fresh.json"
+    monkeypatch.setattr("sys.argv", ["spent_acts.py", "--data-dir", str(tmp_path / "data"),
+                                     "--out", str(fresh), "--no-reviews"])
+    sa.main()
+    assert fresh.stat().st_mode & 0o777 == 0o600
 
 
 def test_committed_report_matches_reviews():

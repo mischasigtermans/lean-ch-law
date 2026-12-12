@@ -180,7 +180,7 @@ def load_act(sr: str, lang: str, version: str) -> dict[str, list[str]] | None:
         return None
     try:
         root = ET.parse(path).getroot()
-    except (ET.ParseError, OSError):
+    except (ET.ParseError, OSError, LookupError, ValueError):
         return None
     body = root.find(f".//{AKN}act")
     if body is None:
@@ -410,7 +410,7 @@ def run_check(require_corpus: bool) -> int:
             s.setdefault("marked", {}).setdefault(r["status"], 0)
             s["marked"][r["status"]] += 1
     reviews = [r for p in REVIEW_FILES for r in json.loads((ROOT / p).read_text(encoding="utf-8"))]
-    substantive = [r for r in reviews if r["verdict"] == "confirmed" and r["significance"] == "substantive"]
+    substantive = [r for r in reviews if r["verdict"] == "confirmed" and r.get("significance") == "substantive"]
     in_case = case_findings(cases)
     summary = {
         "quotes": len(res),

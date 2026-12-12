@@ -232,13 +232,15 @@ def merge_reviews(cands: list[dict], reviews: list[dict]) -> None:
             c["review_note"] = r["note"]
 
 
-def _file_mode(path: Path) -> int:
+def _existing_mode(path: Path) -> int | None:
+    """Return the mode of an existing output owned by this user and group, else None (keep mkstemp's 0600)."""
     try:
-        return stat.S_IMODE(os.stat(path).st_mode)
+        st = os.stat(path)
     except FileNotFoundError:
-        umask = os.umask(0)
-        os.umask(umask)
-        return 0o666 & ~umask
+        return None
+    if st.st_uid == os.geteuid() and st.st_gid == os.getegid():
+        return stat.S_IMODE(st.st_mode)
+    return None
 
 
 def main() -> None:
@@ -278,13 +280,15 @@ def main() -> None:
     }
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    existing_mode = _existing_mode(out)
     # a temporary file of its own per run, so two runs never write the same staged file
     fd, tmp = tempfile.mkstemp(dir=out.parent, prefix=out.name + ".", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(report, ensure_ascii=False, indent=1) + "\n")
-        os.chmod(tmp, _file_mode(out))
         os.replace(tmp, out)
+        if existing_mode is not None:
+            os.chmod(out, existing_mode)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise

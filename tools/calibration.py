@@ -217,14 +217,22 @@ def set_hash(data: dict) -> str:
     return _digest({"seed": data["seed"], "items": data["items"]})
 
 
+def _fp_sort_key(row: list) -> tuple:
+    return tuple(
+        (0, v) if isinstance(v, str) else (1, type(v).__name__, json.dumps(v, ensure_ascii=False, sort_keys=True))
+        for v in row
+    )
+
+
 def quotes_fingerprint(answers: dict) -> str:
     """Fingerprint of the quote inputs, so a check recorded earlier is reused only for the very same quotes."""
-    return _digest(sorted(
-        [str(i), str(q.get("lang") or ""), str(q.get("sr") or ""), str(q.get("eid") or ""), str(q.get("text") or "")]
+    rows = [
+        [i, q.get("lang"), q.get("sr"), q.get("eid", ""), q.get("text")]
+        if isinstance(q, dict) else [i, {"__non_dict__": q}]
         for i, a in answers.items()
         for q in ((a or {}).get("quotes") or [])
-        if isinstance(q, dict)
-    ))
+    ]
+    return _digest(sorted(rows, key=_fp_sort_key))
 
 
 def prompt(batch: int) -> str:
@@ -289,15 +297,32 @@ def score(run_path: Path) -> int:
     qfp = quotes_fingerprint(answers)
     check = cq.corpus_available()
     rows = []
+    unavailable_acts: set[str] = set()
     for it in data["items"]:
         a = answers.get(it["id"])
         verdict = a["verdict"] if a else "missing"
         quotes = (a.get("quotes") or []) if a else []
-        ok_quotes = sum(bool(isinstance(q, dict) and q.get("text") and q.get("lang") in LANGS and q.get("sr")
-                             and cq.find(q["text"], q["lang"], q["sr"], q.get("eid", ""))) for q in quotes) \
-            if check else None
+        if check:
+            ok_quotes = 0
+            for q in quotes:
+                if not (isinstance(q, dict) and isinstance(q.get("text"), str) and q["text"]
+                        and q.get("lang") in LANGS and isinstance(q.get("sr"), str) and q["sr"]
+                        and isinstance(q.get("eid", ""), str)):
+                    continue
+                if cq.find(q["text"], q["lang"], q["sr"], q.get("eid", "")):
+                    ok_quotes += 1
+                else:
+                    for v, _ in cq.VERSIONS:
+                        if cq.expected(q["sr"], q["lang"], v) and cq.load_act(q["sr"], q["lang"], v) is None:
+                            unavailable_acts.add(f"{q['sr']} {q['lang']} {v}")
+        else:
+            ok_quotes = None
         rows.append({"id": it["id"], "group": it["group"], "truth": it["truth"], "verdict": verdict,
                      "quotes": len(quotes), "quotes_verbatim": ok_quotes})
+    if unavailable_acts:
+        print(f"{run_path}: Fedlex XML incomplete or unreadable ({', '.join(sorted(unavailable_acts))}); "
+              "refusing to overwrite quote check", file=sys.stderr)
+        return 2
 
     def count(group, pred):
         return sum(pred(r) for r in rows if r["group"] == group)

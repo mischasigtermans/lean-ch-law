@@ -221,6 +221,7 @@ def test_text_with_notes_omits_root_tail():
     assert A._text_with_notes(p) == "inside x after"
 
 
+@pytest.mark.corpus_free
 def test_cite_uses_catalog_constant_and_normalizes_expanded_nums(tmp_path, monkeypatch, capsys):
     cat = tmp_path / "catalog.json"
     cat.write_text(json.dumps({"active_by_sr": {"999": {"titles": {"de": "Testgesetz"}}},
@@ -229,11 +230,12 @@ def test_cite_uses_catalog_constant_and_normalizes_expanded_nums(tmp_path, monke
     parsed.mkdir(parents=True)
     (parsed / "999.json").write_text(json.dumps({
         "sr": "999", "title": "Testgesetz", "consolidation_date": "2026-01-01",
-        "articles": [{"num": "1–2", "expanded_nums": ["1", "2 bis"], "status": "inForce",
+        "articles": [{"eid": "art_1", "num": "1–2", "expanded_nums": ["1", "2 bis"], "status": "inForce",
                       "part": "", "heading": "", "full_text": "Hallo.", "subs": [], "notes": []}],
     }), encoding="utf-8")
     monkeypatch.setattr(A, "CATALOG", cat)
     monkeypatch.setattr(A, "PARSED", tmp_path / "parsed")
+    monkeypatch.setattr(A, "article_text", lambda sr, eid, lang: "Hallo.")
     A.cite("999", "2bis", "de")
     out = capsys.readouterr().out
     assert "Testgesetz" in out and "Hallo." in out

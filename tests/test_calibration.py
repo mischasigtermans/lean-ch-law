@@ -209,6 +209,32 @@ def test_quotes_fingerprint_handles_null_fields_and_keeps_existing_hash():
     if committed.exists():
         run = json.loads(committed.read_text(encoding="utf-8"))
         assert cal.quotes_fingerprint(run["answers"]) == "7cea6261ec90a7b0"
+    # JSON int 220 and string "220" must not share a fingerprint; nor may a non-dict quote match an empty list.
+    fp_str = cal.quotes_fingerprint({"K01": {"quotes": [{"lang": "de", "sr": "220", "eid": "", "text": "x"}]}})
+    fp_int = cal.quotes_fingerprint({"K01": {"quotes": [{"lang": "de", "sr": 220, "eid": "", "text": "x"}]}})
+    fp_none = cal.quotes_fingerprint({"K01": {"quotes": [{"lang": "de", "sr": None, "eid": "", "text": "x"}]}})
+    fp_empty = cal.quotes_fingerprint({"K01": {"quotes": [{"lang": "de", "sr": "", "eid": "", "text": "x"}]}})
+    assert len({fp_str, fp_int, fp_none, fp_empty}) == 4
+    assert cal.quotes_fingerprint({"K01": {"quotes": ["bad"]}}) != cal.quotes_fingerprint({"K01": {"quotes": []}})
+
+
+def test_score_refuses_to_overwrite_when_act_unavailable(tmp_path, monkeypatch, capsys):
+    ledger = tmp_path / "runs.json"
+    monkeypatch.setattr(cal, "RUNS_FILE", ledger)
+    answers = _answers(set())
+    answers[ITEMS[0]["id"]]["quotes"] = [{"lang": "de", "sr": "101", "eid": "art_1", "text": "x"}]
+    prior = {"date": "2026-01-01", "reviewer": "test", "set_hash": HASH, "quotes": 1, "quotes_verbatim": 1,
+             "findings_without_verbatim_quote": [], "quotes_fingerprint": cal.quotes_fingerprint(answers)}
+    ledger.write_text(json.dumps([prior]))
+    run = tmp_path / "run.json"
+    run.write_text(json.dumps({"date": "2026-01-01", "reviewer": "test", "set_hash": HASH, "answers": answers}))
+    monkeypatch.setattr(cal.cq, "corpus_available", lambda: True)
+    monkeypatch.setattr(cal.cq, "find", lambda *a, **kw: None)
+    monkeypatch.setattr(cal.cq, "expected", lambda sr, lang, v: v == "live")
+    monkeypatch.setattr(cal.cq, "load_act", lambda sr, lang, v: None)
+    assert cal.score(run) == 2
+    assert json.loads(ledger.read_text()) == [prior]
+    assert "incomplete or unreadable" in capsys.readouterr().err
 
 
 def test_prompt_rejects_out_of_range_batch(monkeypatch, capsys):
