@@ -4,11 +4,11 @@
 
 | Result | Confirmed | Known | Not an error | False positive | All |
 |---|---:|---:|---:|---:|---:|
-| Ended after S: it worked when written and broke later | 133 | 21 | 18 | 0 | 172 |
+| Ended after S: it worked when written and broke later | 132 | 21 | 18 | 0 | 171 |
 | Ended before S | 23 | 5 | 6 | 3 | 37 |
 | Ended on S | 9 | 1 | 0 | 1 | 11 |
 | Dangling: no version Fedlex holds prints it | 12 | 4 | 6 | 3 | 25 |
-| Undetermined | 34 | 17 | 3 | 5 | 59 |
+| Undetermined | 35 | 17 | 3 | 5 | 60 |
 | All | 211 | 48 | 33 | 12 | 304 |
 
 The columns are your verdicts (`their_review`). Of the 25 you call substantive, 18 ended after S, 2 on S, 4 dangle and 1 is undetermined.
@@ -21,8 +21,8 @@ They come from a recheck run of your reference findings at `1891a1c`, published 
 
 - D and the day Fedlex was read are both 2026-12-11. The run read the German XML only.
 - Every result is mechanical: a program computed it from Fedlex's versions and notes. Nobody has reviewed the rows, so they make no precision claim.
-- Fedlex's versions often start after the citing text took its words. Where they do, S comes from elsewhere, and the explanation says where: from an amendment note on the citing unit in 66 rows, from one on the heading above it in 22, and in 99, where no note dates a change to the unit, from the act's own entry into force. A target's end can come from a repeal note in the same way.
-- The 59 undetermined rows have no `resolution`. For 52, Fedlex's first version of the cited act comes after S (`undetermined_because` `source_before_coverage`). For 6, Fedlex files no act under the SR number cited (`target_regulation_unknown`); the run's report counts these 6 as dangling, but a dangling row must state where coverage starts, and these have none. For 1, the notes give no date for S.
+- Fedlex's versions often start after the citing text took its words. Where they do, S comes from elsewhere, and the explanation says where: from an amendment note on the citing unit in 66 rows, from one on the heading above it in 22, and in 98, where no note dates a change to the unit, from the act's own entry into force. A target's end can come from a repeal note in the same way.
+- The 60 undetermined rows have no `resolution`. For 43, Fedlex's first version of the cited act comes after S (`undetermined_because` `source_before_coverage`). For 9, the only act Fedlex files under the SR number cited entered into force after S, so the act cited on S isn't in Fedlex (`target_not_in_register`). For 6, Fedlex files no act under the SR number cited (`target_regulation_unknown`); the run's report counts these 6 as dangling, but a dangling row must state where coverage starts, and these have none. For 2, the notes give no date for S.
 - Every row carries `not_authentic`: only the AS is binding, by Art. 15 PublG. Fedlex states no hash, so the sha256 names the bytes read.
 - The rows carry no statute text, only Fedlex's dates and addresses, unchanged, in columns of their own. As Art. 49 para. 1 let. c PublV asks: Dies ist keine amtliche Veröffentlichung. Massgebend ist allein die Veröffentlichung durch die Bundeskanzlei.
 - `controls/seeded.jsonl` and `results/references.jsonl` are empty: `check law` reads both and fails when one is missing, and this run has no seeded controls.
