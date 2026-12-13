@@ -21,7 +21,7 @@ They come from a recheck run of your reference findings at `1891a1c`, published 
 
 - D and the day Fedlex was read are both 2026-12-11. The run read the German XML only.
 - Every result is mechanical: a program computed it from Fedlex's versions and notes. Nobody has reviewed the rows, so they make no precision claim.
-- Fedlex's versions often start after the citing text took its words. Where they do, S comes from the amendment notes, and the explanation says so. A target's end can come from a repeal note in the same way.
+- Fedlex's versions often start after the citing text took its words. Where they do, S comes from elsewhere, and the explanation says where: from an amendment note on the citing unit in 66 rows, from one on the heading above it in 22, and in 99, where no note dates a change to the unit, from the act's own entry into force. A target's end can come from a repeal note in the same way.
 - The 59 undetermined rows have no `resolution`. For 52, Fedlex's first version of the cited act comes after S (`undetermined_because` `source_before_coverage`). For 6, Fedlex files no act under the SR number cited (`target_regulation_unknown`); the run's report counts these 6 as dangling, but a dangling row must state where coverage starts, and these have none. For 1, the notes give no date for S.
 - Every row carries `not_authentic`: only the AS is binding, by Art. 15 PublG. Fedlex states no hash, so the sha256 names the bytes read.
 - The rows carry no statute text, only Fedlex's dates and addresses, unchanged, in columns of their own. As Art. 49 para. 1 let. c PublV asks: Dies ist keine amtliche Veröffentlichung. Massgebend ist allein die Veröffentlichung durch die Bundeskanzlei.
