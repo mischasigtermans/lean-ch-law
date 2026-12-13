@@ -6,8 +6,8 @@
 |---|---:|---:|---:|---:|---:|
 | Ended after S: it worked when written and broke later | 133 | 21 | 18 | 0 | 172 |
 | Ended before S | 23 | 5 | 6 | 3 | 37 |
-| Ended on S | 7 | 1 | 0 | 1 | 9 |
-| Dangling: no version Fedlex holds prints it | 14 | 4 | 6 | 3 | 27 |
+| Ended on S | 9 | 1 | 0 | 1 | 11 |
+| Dangling: no version Fedlex holds prints it | 12 | 4 | 6 | 3 | 25 |
 | Undetermined | 34 | 17 | 3 | 5 | 59 |
 | All | 211 | 48 | 33 | 12 | 304 |
 
